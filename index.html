@@ -84,7 +84,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:var(--
 <section id="log" hidden><div class="page"><h1>Training log</h1><div id="logbody"></div></div></section>
 <section id="setup" hidden><div class="page"><h1>Setup</h1>
  <h2>Connect your gear</h2>
- <p>Close the Merach app first, because the rower talks to one app at a time. Pull the handle a few times to wake the console, then connect. Wear the strap with damp contacts so it switches on.</p>
+ <p>Close the Merach app first, because the rower talks to one app at a time. Pull the handle a few times to wake the console, then connect. Wear the strap with damp contacts so it switches on. On an iPad the list shows every device nearby: the rower's name probably starts with MRK, and the strap says Wahoo, TICKR or TRACKR.</p>
  <div class="btns"><button class="go" id="gR">Connect rower</button><button class="go" id="gH">Connect heart strap</button><button class="quiet" id="gRall">Rower not listed? Show all devices</button><button class="quiet" id="gHall">Strap not listed? Show all devices</button></div>
  <p id="btnote" class="dim"></p>
  <h2>You</h2><div class="grid"><label>Max heart rate<input id="oMax" inputmode="numeric" placeholder="e.g. 175"></label><label>Age, used if max is blank<input id="oAge" inputmode="numeric"></label><label>Pace boat target split<input id="oSplit"></label><label>Scenery<select id="oScene"><option value="0">Misty lake</option><option value="1">City river</option><option value="2">Mountain fjord</option></select></label></div>
@@ -233,32 +233,37 @@ let wl;const lock=async()=>{try{wl=await navigator.wakeLock?.request('screen')}c
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&M.state=='run')lock()});
 
 /* ---------- Bluetooth ---------- */
-const FTMS=0x1826,RD=0x2ad1,CP=0x2ad9;
-const D={R:{chip:'cR',st:'sR',state:'off',log:[]},H:{chip:'cH',st:'sH',state:'off',log:[]}};
+/* Bluefy (iPad, iPhone) refuses short numeric ids and name filters, and rejects with a bare number, not an Error.
+   So every id is written out in full, and on iOS the picker lists all devices. */
 const uuid=n=>'0000'+n.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb';
+const FTMS=uuid(0x1826),RD=uuid(0x2ad1),CP=uuid(0x2ad9),HRS=uuid(0x180d),HRM=uuid(0x2a37),BAT=uuid(0x180f),BATL=uuid(0x2a19),MER=uuid(0xfff0);
+const ios=/Bluefy|iPhone|iPad/i.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
+const errText=e=>e?.message||(typeof e=='string'&&e)||(typeof e=='number'?'Bluefy code '+e:e?.name||'unknown reason');
+const D={R:{chip:'cR',st:'sR',state:'off',log:[]},H:{chip:'cH',st:'sH',state:'off',log:[]}};
 const hex=v=>[...new Uint8Array(v.buffer,v.byteOffset,v.byteLength)].map(x=>x.toString(16).padStart(2,'0')).join(' ');
 function status(k,state,msg){const d=D[k];d.state=state;$(d.st).textContent=msg;$(d.chip).className='chip '+({on:'on',wait:'wait'}[state]||'')}
 function note(k,m){const a=D[k].log;a.push(m);if(a.length>14)a.splice(4,1);diag()}
-function diag(){if($('setup').hidden)return;const f=k=>D[k].dev?(k=='R'?'Rower: ':'Strap: ')+(D[k].dev.name||'unnamed')+' ('+$(D[k].st).textContent+')\n'+D[k].log.join('\n'):'';$('diag').textContent=[f('R'),f('H')].filter(Boolean).join('\n\n')||'Nothing connected yet.'}
+function diag(){if($('setup').hidden)return;const f=k=>D[k].dev||D[k].log.length?(k=='R'?'Rower: ':'Strap: ')+(D[k].dev?.name||'none picked')+' ('+$(D[k].st).textContent+')\n'+D[k].log.join('\n'):'';$('diag').textContent=([f('R'),f('H')].filter(Boolean).join('\n\n')||'Nothing connected yet.')+'\n\nBluetooth in this browser: '+(navigator.bluetooth?'yes':'no')+'\n'+navigator.userAgent}
 const noBT=()=>embedded||!navigator.bluetooth;
 function explain(){const d=$('dlg');d.innerHTML=`<h1>Bluetooth needs a different window</h1><p>${embedded?'This preview runs inside Claude, which blocks Bluetooth.':'This browser does not support Bluetooth for web pages.'} The app itself connects when you open its file here:</p><p><b>Mac, Windows or Android:</b> Google Chrome or Microsoft Edge.</p><p><b>iPhone or iPad:</b> the free Bluefy browser, from a web address. Safari and Chrome on iPhone and iPad cannot reach Bluetooth from a page.</p><div class="btns"><button class="go" id="xs">Try it with a simulated rower</button><button class="quiet" id="xc">Close</button></div>`;d.showModal();$('xs').onclick=()=>{d.close();simStart()};$('xc').onclick=()=>d.close()}
 async function connect(k,all){
  const d=D[k];if(simOn)simStop();if(noBT()){explain();return}
- const opt=k=='R'?[FTMS,0xfff0]:[0x180d,0x180f];
- const filters=k=='R'?[{services:[FTMS]},{namePrefix:'MRK'},{namePrefix:'MERACH'},{namePrefix:'Merach'},{namePrefix:'NovaRow'},{namePrefix:'R50'}]:[{services:[0x180d]}];
- let dev;try{dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:opt}:{filters,optionalServices:opt})}
- catch(e){if(e.name!='NotFoundError')toast('Bluetooth: '+e.message);return}
+ const opt=k=='R'?[FTMS,MER]:[HRS,BAT];
+ const filters=k=='R'?[{services:[FTMS]},{namePrefix:'MRK'},{namePrefix:'MERACH'},{namePrefix:'Merach'},{namePrefix:'NovaRow'},{namePrefix:'R50'}]:[{services:[HRS]}];
+ let dev;try{dev=await navigator.bluetooth.requestDevice(all||ios?{acceptAllDevices:true,optionalServices:opt}:{filters,optionalServices:opt})}
+ catch(e){note(k,'Picker: '+errText(e));if(typeof e=='number'||e?.name=='NotFoundError'){if(ios)toast('No device was picked. If no list appeared, check that Bluetooth is on and that Bluefy is allowed to use it in iPad Settings.')}else toast('Bluetooth did not open: '+errText(e));return}
+ if(!dev){toast('No device was picked');return}
  if(d.dev&&d.dev!==dev)drop(k);
- d.dev=dev;d.want=true;d.log=[];
+ d.dev=dev;d.want=true;d.log=[];status(k,'wait','Connecting');
  if(!d.hooked||d.hooked!==dev){dev.addEventListener('gattserverdisconnected',()=>{if(d.dev===dev)lost(k)});d.hooked=dev}
  if(k=='R'){for(const x in last)delete last[x];L.distSrc='speed';L.kcalSrc=false;L.strokeSeen=false}
- try{await open(k)}catch(e){note(k,'Error: '+e.message);if(!d.busy)lost(k)}}
+ try{await open(k)}catch(e){note(k,'Error: '+errText(e));if(!d.busy)lost(k)}}
 function drop(k){const d=D[k];d.want=false;clearInterval(d.poll);clearTimeout(d.watch);try{d.dev?.gatt.disconnect()}catch{}d.dev=null;status(k,'off','Tap to connect')}
 async function lost(k){const d=D[k];clearInterval(d.poll);clearTimeout(d.watch);if(!d.want||d.busy)return;d.busy=true;const dev=d.dev;
- for(let n=0;n<30&&d.want&&d.dev===dev;n++){status(k,'wait',k=='R'?'Reconnecting, pull the handle':'Reconnecting');await new Promise(r=>setTimeout(r,Math.min(1000*2**n,10000)));if(!d.want||d.dev!==dev)break;try{await open(k);d.busy=false;return}catch(e){note(k,'Retry: '+e.message)}}
+ for(let n=0;n<30&&d.want&&d.dev===dev;n++){status(k,'wait',k=='R'?'Reconnecting, pull the handle':'Reconnecting');await new Promise(r=>setTimeout(r,Math.min(1000*2**n,10000)));if(!d.want||d.dev!==dev)break;try{await open(k);d.busy=false;return}catch(e){note(k,'Retry: '+errText(e))}}
  d.busy=false;if(d.want&&d.dev===dev){d.want=false;status(k,'off','Lost. Tap to reconnect')}}
-async function open(k){const d=D[k],dev=d.dev;status(k,'wait','Connecting');const g=await dev.gatt.connect();
- if(k=='H'){const s=await g.getPrimaryService(0x180d),c=await s.getCharacteristic(0x2a37);c.addEventListener('characteristicvaluechanged',e=>{onHeart(e.target.value);d.log[1]='Last packet: '+hex(e.target.value);diag()});await c.startNotifications();let b='';try{const v=await(await(await g.getPrimaryService(0x180f)).getCharacteristic(0x2a19)).readValue();b=', battery '+v.getUint8(0)+'%'}catch{}d.log[0]='Heart Rate service'+b;status('H','on',(dev.name||'Connected')+b);return}
+async function open(k){const d=D[k],dev=d.dev;status(k,'wait','Connecting');const g=await dev.gatt.connect()||dev.gatt;
+ if(k=='H'){const s=await g.getPrimaryService(HRS),c=await s.getCharacteristic(HRM);c.addEventListener('characteristicvaluechanged',e=>{onHeart(e.target.value);d.log[1]='Last packet: '+hex(e.target.value);diag()});await c.startNotifications();let b='';try{const v=await(await(await g.getPrimaryService(BAT)).getCharacteristic(BATL)).readValue();b=', battery '+v.getUint8(0)+'%'}catch{}d.log[0]='Heart Rate service'+b;status('H','on',(dev.name||'Connected')+b);return}
  const nm=(dev.name||'').toUpperCase(),q={badDist:nm.startsWith('MRK-R11S'),spmPower:nm.startsWith('MRK-R26')};
  let got=false;const seen=m=>{if(!got){got=true;status('R','on',dev.name||'Connected')}d.last=m;const i=d.log.findIndex(x=>x.startsWith(m.slice(0,18)));i<0?note('R',m):(d.log[i]=m,diag())};
  let ft;try{ft=await g.getPrimaryService(FTMS)}catch{}
@@ -267,11 +272,11 @@ async function open(k){const d=D[k],dev=d.dev;status(k,'wait','Connecting');cons
  status('R','on',(dev.name||'Connected')+(got?'':': pull the handle'));
  /* Some consoles stay silent until asked to start; older Merach ones only use FFF0. */
  d.watch=setTimeout(async()=>{if(got||d.dev!==dev||!g.connected)return;
-  if(ft)try{const c=await ft.getCharacteristic(CP);try{await c.startNotifications()}catch{}await c.writeValue(new Uint8Array([0]));await c.writeValue(new Uint8Array([7]));note('R','Asked the console to start')}catch(e){note('R','Start request: '+e.message)}
-  d.watch=setTimeout(()=>{if(!got)merach(g,d,dev,seen).catch(e=>note('R','Merach service: '+e.message))},ft?5000:0)},ft?5000:0)}
-async function merach(g,d,dev,seen){const s=await g.getPrimaryService(0xfff0),n=await s.getCharacteristic(0xfff1),w=await s.getCharacteristic(0xfff2);note('R','Merach FFF0 service found');
+  if(ft)try{const c=await ft.getCharacteristic(CP);try{await c.startNotifications()}catch{}await c.writeValue(new Uint8Array([0]));await c.writeValue(new Uint8Array([7]));note('R','Asked the console to start')}catch(e){note('R','Start request: '+errText(e))}
+  d.watch=setTimeout(()=>{if(!got)merach(g,d,dev,seen).catch(e=>note('R','Merach service: '+errText(e)))},ft?5000:0)},ft?5000:0)}
+async function merach(g,d,dev,seen){const s=await g.getPrimaryService(MER),n=await s.getCharacteristic(uuid(0xfff1)),w=await s.getCharacteristic(uuid(0xfff2));note('R','Merach FFF0 service found');
  n.addEventListener('characteristicvaluechanged',e=>{const p=parseMerach(e.target.value);if(p){onRower(p);seen('Merach packet: '+hex(e.target.value))}});await n.startNotifications();
- const put=b=>w.properties.writeWithoutResponse?w.writeValueWithoutResponse(new Uint8Array(b)):w.writeValue(new Uint8Array(b));await put([0xaa,1,0,1,0x55]);let i=0,busy=false;
+ const put=b=>w.properties?.writeWithoutResponse&&w.writeValueWithoutResponse?w.writeValueWithoutResponse(new Uint8Array(b)):w.writeValue(new Uint8Array(b));await put([0xaa,1,0,1,0x55]);let i=0,busy=false;
  clearInterval(d.poll);d.poll=setInterval(async()=>{if(busy||d.dev!==dev)return;busy=true;try{await put(i++%2?[2,0x43,1,0x42,3]:[2,0x42,0x42,3])}catch{}busy=false},400)}
 for(const k of['R','H']){$(D[k].chip).onclick=()=>{if(D[k].state=='off')connect(k);else if(simOn)toast('Simulated. Stop the simulation to connect your own.');else toast((k=='R'?'Rower':'Strap')+' is connected','Disconnect',()=>drop(k))};$('g'+k).onclick=()=>connect(k);$('g'+k+'all').onclick=()=>connect(k,true)}
 
