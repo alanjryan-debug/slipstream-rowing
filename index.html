@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slipstream rowing monitor</title>
+<meta name="claude:search" content="A rowing machine monitor that connects to a Merach or other Bluetooth FTMS rower and a heart rate strap. Shows split, stroke rate, power, distance, calories and heart zones over an animated river scene with a pace boat, plus workouts, a builder and a training log. Deep lake teal with vermilion. Also called an erg app or rowing dashboard.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0e3b47">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0e3b47;--deep:#0a2e38;--panel:#15505f;--line:#2b6877;--ink:#f3f8f6;--dim:#b3d1d5;--hot:#ff6a3d;--hotink:#2a0d02;--mist:#cfe6e3}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,h3{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:26px;margin:28px 0 10px}h3{font-size:21px}p{margin:6px 0;max-width:68ch}
+button,select,input{font:inherit;color:inherit;border:0;border-radius:8px;background:var(--panel);min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}input,select{width:100%;border:1px solid var(--line);background:var(--deep)}
+label{display:block;font-size:14px;color:var(--dim)}label.ck{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px;min-height:44px}
+label.ck input{width:22px;min-height:22px;height:22px;accent-color:var(--hot);flex:none}
+:focus-visible{outline:3px solid var(--mist);outline-offset:2px}
+.go{background:var(--hot);color:var(--hotink)}.quiet{background:none;border:1px solid var(--line)}
+a{color:var(--mist)}.dim{color:var(--dim)}small{font-size:14px;color:var(--dim)}
+[hidden]{display:none!important}
+header{display:flex;gap:8px;padding:8px 12px;background:var(--deep)}
+.chip{flex:1;display:flex;align-items:center;gap:9px;text-align:left;padding:5px 12px;line-height:1.2;background:var(--panel)}
+.chip i{width:11px;height:11px;border-radius:50%;border:2px solid var(--dim);flex:none}.chip.on i{background:#6fe3c2;border-color:#6fe3c2}.chip.wait i{background:#f2d14b;border-color:#f2d14b}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip small{display:block;font-weight:400;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;overflow:auto}main>section{min-height:100%}.page{padding:20px 16px 40px;max-width:1000px;margin:auto}
+nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--deep);padding-bottom:env(safe-area-inset-bottom,0)}
+nav a{padding:12px 4px;text-align:center;text-decoration:none;font-weight:600;color:var(--dim);border-top:3px solid transparent}nav a.on{color:var(--ink);border-color:var(--hot)}
+#row{display:flex;flex-direction:column}
+#sw{position:relative;flex:1 1 150px;min-height:130px;max-height:330px}#scene{position:absolute;inset:0;width:100%;height:100%}
+#stepbar{padding:9px 14px;background:var(--deep)}#bars{display:flex;gap:3px;height:12px;margin-top:6px}#bars div{background:var(--panel);position:relative;border-radius:2px;overflow:hidden}#bars div.r{opacity:.55;transform:scaleY(.5)}#bars b{position:absolute;inset:0 auto 0 0;background:var(--hot)}
+#stepline{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+#dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+#dash button{border-radius:0;background:var(--bg);text-align:left;padding:6px 10px 7px;font-weight:400;min-height:0;line-height:1.1}
+#dash span{font-size:14px;color:var(--dim);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash b{font:700 clamp(27px,8.2vw,44px)/1.05 'Barlow Condensed','Arial Narrow',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#dash b em{font:500 14px Barlow,sans-serif;color:var(--dim);margin-left:3px}
+#dash .hero{grid-column:span 3;display:flex;justify-content:space-between;align-items:center;background:var(--ink);color:var(--deep)}
+#dash .hero span{color:#33606b;font-size:15px}#dash .hero b{font-size:clamp(66px,20vw,104px);line-height:.9}#dash .hero em{color:#33606b}
+#dash .hero.off b{color:#b8330c}
+#zone{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:7px 12px;font-size:13px;background:var(--deep)}
+#zone div{text-align:center;padding:2px;border-radius:4px;background:var(--panel);color:var(--dim)}#zone div.on{background:var(--c);color:#0a2e38;font-weight:600}
+#ctl{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 12px;background:var(--deep)}#ctl>*{flex:1}#ctl .go{flex:1.3;font-size:18px}
+.list{border-top:1px solid var(--line)}.item{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);width:100%;border-radius:0;background:none;text-align:left}
+.item>div{flex:1}.prof{display:flex;align-items:flex-end;gap:2px;height:34px;flex:0 0 90px!important}.prof i{background:var(--hot);border-radius:1px}.prof i.r{background:var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}.btns{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.fig b{display:block;font:700 38px/1 'Barlow Condensed','Arial Narrow',sans-serif;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);font-weight:400}th{color:var(--dim);font-size:14px}td:first-child,th:first-child{text-align:left}
+dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(680px,94vw);max-height:88vh;overflow:auto;padding:20px}dialog::backdrop{background:#04171dcc}
+#picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:12px}
+#toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:var(--ink);color:var(--deep);padding:10px 16px;border-radius:8px;width:max-content;max-width:92vw;display:flex;gap:12px;align-items:center;z-index:9}
+#toast button{background:none;color:#a32c08;padding:0 4px}
+#simbar{background:#f2d14b;color:#2b2300;padding:5px 14px;font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center}#simbar button{background:none;min-height:32px;padding:0 6px;text-decoration:underline}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:var(--deep);padding:12px;border-radius:8px}
+.chart{width:100%;height:150px;display:block}
+@media(min-width:600px){#sw{max-height:none}#dash{flex:1.6 1 auto;grid-auto-rows:1fr}#dash button{padding:10px 16px}#dash span{font-size:17px}#dash b{font-size:clamp(44px,7.4vw,72px)}#dash b em{font-size:18px}#dash .hero b{font-size:clamp(90px,17vw,150px)}#dash .hero span{font-size:20px}.chip small{font-size:14px}}
+@media(min-width:900px) and (orientation:landscape){#row{display:grid;height:100%;grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-rows:auto minmax(200px,1fr) auto auto}#stepbar{grid-area:1/1}#sw{grid-area:2/1}#zone{grid-area:3/1}#dash{grid-area:1/2/4/3}#ctl{grid-area:4/1/5/3}#dash b{font-size:clamp(40px,4.9vw,74px)}#dash .hero b{font-size:clamp(90px,12vw,170px)}}
+@media(min-width:600px) and (max-height:560px){#row{display:grid;grid-template-columns:2fr 3fr;grid-template-rows:auto 1fr auto auto}#dash{grid-column:2;grid-row:1/4}#stepbar{grid-column:1}#sw{grid-column:1;min-height:80px}#zone{grid-column:1}#ctl{grid-column:1/3}#dash b{font-size:30px}#dash .hero b{font-size:60px}}
+</style></head><body>
+<header>
+ <button class="chip" id="cR"><i></i><span>Rower<small id="sR">Tap to connect</small></span></button>
+ <button class="chip" id="cH"><i></i><span>Heart strap<small id="sH">Tap to connect</small></span></button>
+</header>
+<div id="simbar" hidden><span>Simulated rower and strap</span><button id="simoff">Stop simulation</button></div>
+<main>
+<section id="row">
+ <div id="sw"><svg id="scene" viewBox="0 0 400 180" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Your boat on the river, with the pace boat"></svg></div>
+ <div id="stepbar"><div id="stepline"><span id="stepname">Just row</span><span id="stepgoal"></span></div><div id="bars"></div></div>
+ <div id="dash"></div>
+ <div id="zone"></div>
+ <div id="ctl"><select id="boat" aria-label="Pace boat"></select><button id="pause" hidden>Pause</button><button id="stop" class="quiet" hidden>Finish</button><button id="start" class="go">Start</button></div>
+</section>
+<section id="workouts" hidden><div class="page"><h1>Workouts</h1><p class="dim">Pick one and it loads on the Row screen. It starts on your first stroke.</p><div class="list" id="wlist"></div>
+ <h2>Build your own</h2><div class="grid">
+ <label>Name<input id="bName" value="My intervals" maxlength="40"></label>
+ <label>Each piece is<select id="bKind"><option value="d">a distance (m)</option><option value="t">a time (min)</option></select></label>
+ <label>Length of each piece<input id="bVal" inputmode="decimal" value="500"></label>
+ <label>How many<input id="bReps" inputmode="numeric" value="4"></label>
+ <label>Rest between (seconds)<input id="bRest" inputmode="numeric" value="60"></label>
+ <label>Target split, optional<input id="bSplit" placeholder="2:10"></label>
+ <label>Target stroke rate, optional<input id="bSpm" inputmode="numeric" placeholder="24"></label></div>
+ <div class="btns"><button class="go" id="bSave">Save workout</button></div></div></section>
+<section id="log" hidden><div class="page"><h1>Training log</h1><div id="logbody"></div></div></section>
+<section id="setup" hidden><div class="page"><h1>Setup</h1>
+ <h2>Connect your gear</h2>
+ <p>Close the Merach app first, because the rower talks to one app at a time. Pull the handle a few times to wake the console, then connect. Wear the strap with damp contacts so it switches on.</p>
+ <div class="btns"><button class="go" id="gR">Connect rower</button><button class="go" id="gH">Connect heart strap</button><button class="quiet" id="gRall">Rower not listed? Show all devices</button><button class="quiet" id="gHall">Strap not listed? Show all devices</button></div>
+ <p id="btnote" class="dim"></p>
+ <h2>You</h2><div class="grid"><label>Max heart rate<input id="oMax" inputmode="numeric" placeholder="e.g. 175"></label><label>Age, used if max is blank<input id="oAge" inputmode="numeric"></label><label>Pace boat target split<input id="oSplit"></label><label>Scenery<select id="oScene"><option value="0">Misty lake</option><option value="1">City river</option><option value="2">Mountain fjord</option></select></label></div>
+ <label class="ck"><input type="checkbox" id="oAuto">Start timing on my first stroke</label><label class="ck"><input type="checkbox" id="oVoice">Speak splits and interval changes</label>
+ <h2>Try it without the rower</h2><div class="btns"><button id="sim">Run simulated rower and strap</button></div>
+ <h2>Your data</h2><p class="dim">Rows are kept in this browser only. Save a backup now and then.</p><div class="btns"><button id="bkOut">Save backup</button><button id="bkIn" class="quiet">Restore backup</button><input type="file" id="bkFile" accept=".json" hidden></div>
+ <h2>Connection details</h2><p class="dim">If a number looks wrong, copy this. It shows exactly what the rower sends.</p><pre id="diag">Nothing connected yet.</pre><div class="btns"><button id="diagcopy" class="quiet">Copy details</button></div>
+</div></section>
+</main>
+<nav id="nav"><a href="#row">Row</a><a href="#workouts">Workouts</a><a href="#log">Log</a><a href="#setup">Setup</a></nav>
+<div id="toast" hidden role="status"></div>
+<dialog id="dlg"></dialog>
+<script>
+{
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),num=v=>Number.isFinite(v);
+const fmt=(s,dec)=>{if(!num(s))return'–';s=dec?Math.round(s*10)/10:Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;const sec=dec?x.toFixed(1).padStart(4,'0'):String(x).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+sec:m+':'+sec};
+const parseT=s=>{s=String(s).trim();if(!s)return null;const p=s.split(':').map(Number);if(p.some(x=>!num(x)))return null;const v=p.reduce((a,b)=>a*60+b,0);return v>0?v:null};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('slip.'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('slip.'+k,JSON.stringify(v));return true}catch{return false}};
+let tt;const toast=(m,act,fn)=>{const t=$('toast');t.textContent=m;if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.hidden=true;fn()};t.append(b)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,act?8000:4500)};
+const embedded=self!==top;
+
+/* ---------- settings ---------- */
+const O=Object.assign({max:'',age:'',split:'2:15',scene:0,auto:true,voice:true,boat:'split',tiles:null},load('opts',{}));
+const maxHR=()=>+O.max||(+O.age?220-O.age:0);
+const zoneOf=h=>{const m=maxHR();if(!m||!h)return 0;return clamp(Math.floor(h/m*10)-4,1,5)};
+const ZN=['Easy','Steady','Tempo','Hard','Max'],ZC=['#8cc4d6','#6fe3c2','#f2d14b','#ff9a4a','#ff6f61'];
+
+/* ---------- workouts ---------- */
+const reps=(n,k,v,rest,x={})=>Array.from({length:n},(_,i)=>[{k,v,...x},...(rest&&i<n-1?[{k:'r',v:rest}]:[])]).flat();
+const PRE=[
+ {id:'just',name:'Just row',note:'No target. Finish when you like.',steps:[]},
+ {id:'tech',name:'Technique warm-up',note:'Builds the stroke from the arms up, 8 minutes',steps:[{k:'t',v:90,cue:'Arms only, legs straight',spm:20},{k:'t',v:90,cue:'Arms and back, swing from the hips',spm:20},{k:'t',v:90,cue:'Half slide, push then swing',spm:20},{k:'t',v:210,cue:'Full stroke: legs, back, arms',spm:20}]},
+ {id:'z2',name:'20 minute steady',note:'Heart zone 2 at 20 strokes a minute',steps:[{k:'t',v:1200,spm:20,z:2}]},
+ {id:'30r20',name:'30 minutes at rate 20',note:'Long, strong strokes',steps:[{k:'t',v:1800,spm:20}]},
+ {id:'ladder',name:'Rate ladder',note:'3 minutes each at 18, 20, 22 and 24',steps:[18,20,22,24].map(s=>({k:'t',v:180,spm:s}))},
+ {id:'4x500',name:'4 × 500 m',note:'1 minute rest between',steps:reps(4,'d',500,60)},
+ {id:'8x1',name:'8 × 1 minute',note:'1 minute on, 1 minute off',steps:reps(8,'t',60,60,{spm:28})},
+ {id:'8x250',name:'8 × 250 m sprints',note:'90 seconds rest between',steps:reps(8,'d',250,90)},
+ {id:'pyr',name:'Pyramid',note:'1, 2, 3, 4, 3, 2, 1 minutes with 1 minute rests',steps:[1,2,3,4,3,2,1].flatMap((m,i)=>[{k:'t',v:m*60},...(i<6?[{k:'r',v:60}]:[])])},
+ {id:'2k',name:'2,000 m test',note:'The classic benchmark',steps:[{k:'d',v:2000}]},
+ {id:'5k',name:'5,000 m',note:'Endurance benchmark',steps:[{k:'d',v:5000}]},
+ {id:'10k',name:'10,000 m',note:'The long one',steps:[{k:'d',v:10000}]}];
+let custom=load('custom',[]),W=PRE[0];const allW=()=>[...PRE,...custom];
+const stepLabel=s=>s.k=='r'?'Rest '+fmt(s.v):s.k=='d'?s.v.toLocaleString()+' m':fmt(s.v);
+
+/* ---------- live machine values ---------- */
+const L={spm:0,speed:0,watts:0,wattsEst:false,hr:0,res:null,kcalh:null,lastStroke:0,strokeSeen:false,distSrc:'speed',kcalSrc:false,contact:true,hrAt:0,strapAt:0,packAt:0},last={};
+const now=()=>performance.now();
+const vOfW=w=>Math.cbrt(w/2.8),wOfV=v=>2.8*v**3;
+let M;const fresh=()=>({state:'idle',startAt:0,t:0,dist:0,strokes:0,kcal:0,workT:0,workD:0,sumW:0,sumS:0,sT:0,sumH:0,hT:0,maxH:0,maxW:0,i:0,sT0:0,sD0:0,on:0,onT:0,samples:[],steps:[],boat:0,chase:null,nextSplit:500,lastSplitT:0,saveAt:0,sampleAt:-9});
+M=fresh();
+const delta=(k,v)=>{const p=last[k];last[k]=v;return p==null?0:v>=p?v-p:v};
+
+/* p: only the fields the packet carried. FTMS rowers may split one update over two packets. */
+function onRower(p,dev={}){
+ const t=now();L.packAt=t;let ds=0,dd=0,dk=0;
+ if(p.strokes!=null){ds=delta('strokes',p.strokes);if(ds>0){L.lastStroke=t;L.strokeSeen=true}}
+ if(p.spm!=null){L.spm=p.spm;if(!L.strokeSeen&&p.spm>0)L.lastStroke=t}
+ if(p.dist!=null&&!dev.badDist){L.distSrc='rower';dd=delta('dist',p.dist)}
+ if(p.kcal!=null){L.kcalSrc=true;dk=delta('kcal',p.kcal)}
+ if(p.kcalh!=null)L.kcalh=p.kcalh;
+ if(p.res!=null)L.res=p.res;
+ if(p.pace!=null)L.speed=p.pace>0?500/p.pace:0;
+ if(dev.spmPower&&p.spm!=null){L.watts=Math.max(0,9*p.spm-85);L.wattsEst=true}
+ else if(!dev.spmPower&&p.watts!=null){L.watts=p.watts;L.wattsEst=false;if(p.pace==null&&!last.hasPace)L.speed=p.watts>0?vOfW(p.watts):0}
+ else if(!dev.spmPower&&p.pace!=null&&!last.hasWatts){L.watts=wOfV(L.speed);L.wattsEst=true}
+ if(p.pace!=null)last.hasPace=true;if(p.watts!=null)last.hasWatts=true;
+ if(p.hr&&t-L.strapAt>5000){L.hr=p.hr;L.hrAt=t}
+ if(M.state=='idle'&&O.auto&&ds>0)start();
+ if(M.state=='run'){M.strokes+=ds;M.kcal+=dk;addDist(dd)}
+}
+function onHeart(b){const h=parseHR(b);L.contact=h.contact;if(h.hr>0&&h.contact){L.hr=h.hr;L.hrAt=L.strapAt=now()}}
+/* Bluetooth Heart Rate Measurement (0x2A37) */
+function parseHR(b){const f=b.getUint8(0);return{hr:f&1?b.getUint16(1,true):b.getUint8(1),contact:(f&6)!=4}}
+/* Bluetooth FTMS Rower Data (0x2AD1). Bit 0 clear means stroke rate and count are present. */
+function parseRower(b){const f=b.getUint16(0,true),p={};let i=2;const has=n=>i+n<=b.byteLength,u8=()=>has(1)?b.getUint8(i++):(i=99,null),u16=()=>{if(!has(2)){i=99;return null}const v=b.getUint16(i,true);i+=2;return v},ok=v=>v===0xffff?null:v;
+ if(!(f&1)){const s=u8();if(s!=null)p.spm=s/2;p.strokes=u16()}
+ if(f&2)u8();
+ if(f&4){const lo=u16(),hi=u8();if(hi!=null)p.dist=lo+hi*65536}
+ if(f&8){const v=u16();if(v!=null)p.pace=v===0xffff?0:v}
+ if(f&16)u16();
+ if(f&32){const v=u16();if(v!=null)p.watts=v>32767?0:v}
+ if(f&64)u16();
+ if(f&128)p.res=ok(u16());
+ if(f&256){p.kcal=ok(u16());p.kcalh=ok(u16());u8()}
+ if(f&512)p.hr=u8();
+ if(f&1024)u8();if(f&2048)p.elapsed=u16();
+ return p}
+/* Older Merach console protocol (service FFF0), read only */
+function parseMerach(b){if(b.byteLength!==15)return null;return{res:b.getUint8(5),spm:b.getUint8(6),watts:b.getUint16(9,true)/10}}
+
+/* ---------- session engine ---------- */
+const step=()=>W.steps[M.i];
+function addDist(d){if(!(d>0))return;M.dist+=d;const s=step();if(!s||s.k!='r')M.workD+=d}
+function start(){if(M.state=='pause'){M.state='run';ui();return}M=fresh();M.state='run';M.startAt=Date.now();lastTick=now();if(O.boat=='chase')M.chase={level:1,out:false};ghost=O.boat=='best'?bestOf(W.id):null;if(O.boat=='best'&&!ghost)toast('No earlier row of this workout to race yet, so the pace boat uses your target split.');say(W.steps.length?W.name+'. '+cueText(step()):'Off you go');lock();ui()}
+const cueText=s=>!s?'':s.k=='r'?'Rest for '+Math.round(s.v)+' seconds':(s.cue||(s.k=='d'?s.v+' metres':s.v>=60?+(s.v/60).toFixed(1)+' minutes':s.v+' seconds'))+(s.spm?' at '+s.spm+' strokes a minute':'');
+let lastTick=now(),beeped=-1,ghost=null;
+function tick(){const t=now(),dt=Math.min((t-lastTick)/1000,30);lastTick=t;
+ if(t-L.lastStroke>6000||t-L.packAt>8000){L.spm=0;L.speed=0;L.watts=0;if(L.kcalh)L.kcalh=0}
+ if(t-L.hrAt>8000)L.hr=0;
+ if(M.state=='run')advance(dt);
+ draw()}
+function advance(dt){
+ const s=step(),work=!s||s.k!='r';M.t+=dt;if(L.distSrc=='speed')addDist(L.speed*dt);
+ if(!L.kcalSrc&&L.speed>0)M.kcal+=(L.watts*4*.8604+300)/3600*dt;
+ if(work){M.workT+=dt;M.sumW+=L.watts*dt;M.maxW=Math.max(M.maxW,L.watts);if(L.spm){M.sumS+=L.spm*dt;M.sT+=dt}
+  if(s&&(s.spm||s.split||s.z)){M.onT+=dt;if(onTarget(s))M.on+=dt}
+  moveBoat(dt)}
+ if(L.hr){M.sumH+=L.hr*dt;M.hT+=dt;M.maxH=Math.max(M.maxH,L.hr)}
+ if(M.t-M.sampleAt>=2){M.sampleAt=M.t;M.samples.push([+M.t.toFixed(1),+M.dist.toFixed(1),Math.round(L.watts),+L.spm.toFixed(1),L.hr,+L.speed.toFixed(2)])}
+ if(!W.steps.length&&M.workD>=M.nextSplit){say(M.nextSplit+' metres. Split '+speakT(M.workT-M.lastSplitT));M.lastSplitT=M.workT;M.nextSplit+=500}
+ if(s){const el=M.t-M.sT0,d=M.dist-M.sD0,left=s.k=='d'?Infinity:s.v-el;
+  const c=Math.ceil(left);if(c<=3&&c>0&&beeped!==c){beeped=c;beep(660)}if(c>3)beeped=-1;
+  if(s.k=='d'?d>=s.v:el>=s.v){const over=s.k=='d'&&L.speed>0?clamp((d-s.v)/L.speed,0,2):0;
+   M.steps.push({l:stepLabel(s),k:s.k,t:el-over,d:s.k=='d'?s.v:d});
+   if(s.k=='d')M.sD0+=s.v;else M.sD0=M.dist;M.sT0=s.k=='d'?M.t-over:M.sT0+s.v;M.i++;beep(990);
+   if(M.i>=W.steps.length){if(W.steps.length==1&&s.k=='d'){M.t-=over;M.workT-=over;M.dist=M.workD=s.v;M.samples.push([+M.t.toFixed(1),s.v,Math.round(L.watts),L.spm,L.hr,+L.speed.toFixed(2)])}finish(true);return}
+   say(cueText(step()))}}
+ if(M.t-M.saveAt>10&&!simOn){M.saveAt=M.t;save('live',{M,W:{id:W.id,name:W.name}})}
+}
+const onTarget=s=>L.speed>0&&(!s.spm||Math.abs(L.spm-s.spm)<=1.5)&&(!s.split||Math.abs(500/L.speed-s.split)<=3)&&(!s.z||!maxHR()||zoneOf(L.hr)==s.z);
+function moveBoat(dt){const m=O.boat;if(m=='off')return;
+ if(m=='chase'){const c=M.chase;if(c.out)return;c.level=1+Math.floor(M.boat/250);const sp=Math.max(85,155-3*(c.level-1));M.boat+=500/sp*dt;if(M.workT>20&&M.workD-M.boat<-30){c.out=true;c.at=Math.round(M.workD);say('Dropped at level '+c.level)}return}
+ if(m=='best'&&ghost){const a=ghost.samples,x=M.t;let i=a.findIndex(p=>p[0]>=x);if(i<0)M.boat=a.at(-1)[1];else if(i==0)M.boat=a[0][1];else{const p=a[i-1],q=a[i];M.boat=p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0]||1)}return}
+ const s=step();M.boat+=500/(s?.split||parseT(O.split)||135)*dt}
+const gap=()=>O.boat=='off'||M.chase?.out||M.state=='idle'?null:(O.boat=='best'&&ghost?M.dist:M.workD)-M.boat;
+function finish(auto){if(M.state=='idle')return;const m=M,sim=simOn;M=fresh();save('live',null);unlock();
+ if(m.dist<20||m.t<15){toast('Too short to save');ui();return}
+ const r=record(m,W,sim);addLog(r);say('Done. '+Math.round(r.dist)+' metres in '+speakT(r.t));if(sim)simStop();ui();showRow(r.id,auto?'Workout complete':'Nice row')}
+function record(m,w,sim){return{id:'r'+m.startAt+Math.floor(Math.random()*999),at:m.startAt,w:w.id,name:w.name,sim:!!sim,t:m.t,dist:m.dist,workT:m.workT,workD:m.workD,strokes:m.strokes,kcal:Math.round(m.kcal),watts:m.workT?m.sumW/m.workT:0,maxW:m.maxW,spm:m.sT?m.sumS/m.sT:0,hr:m.hT?m.sumH/m.hT:0,maxH:m.maxH,score:m.onT>10?Math.round(100*m.on/m.onT):null,chase:m.chase?m.chase.level:null,steps:m.steps,samples:m.samples,best:bests(m.samples)}}
+function bests(a){const o={};for(const D of[500,1000,2000,5000]){let b=Infinity,i=0;for(let j=1;j<a.length;j++){while(i+1<j&&a[j][1]-a[i+1][1]>=D)i++;const d=a[j][1]-a[i][1];if(d>=D){const n=a[i+1],p=a[i],f=n[1]>p[1]?clamp((d-D)/(n[1]-p[1]),0,1):0;b=Math.min(b,a[j][0]-(p[0]+(n[0]-p[0])*f))}}if(b<Infinity)o[D]=+b.toFixed(1)}return o}
+let Lg=load('log',[]);
+function saveLog(){let n=0;while(!save('log',Lg)&&n++<200){const o=[...Lg].reverse().find(r=>r.samples?.length);if(!o){toast('Storage is full. Save a backup and delete old rows.');return}o.samples=[]}}
+function addLog(r){Lg.unshift(r);saveLog()}
+const bestOf=id=>Lg.filter(r=>r.w==id&&r.samples?.length>5&&!r.sim).sort((a,b)=>W.steps.length==1&&W.steps[0].k=='d'?a.t-b.t:b.dist/b.t-a.dist/a.t)[0]||null;
+
+/* ---------- sound and wake lock ---------- */
+let ac;const beep=f=>{if(!O.voice||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.3)}catch{}};
+const say=m=>{if(!O.voice||!m||simOn&&embedded)return;try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(m))}catch{}};
+const speakT=s=>{s=Math.round(s);const m=Math.floor(s/60),x=s%60;return(m?m+(m==1?' minute ':' minutes '):'')+(x?x+' seconds':'')};
+addEventListener('pointerdown',()=>{try{ac??=new(self.AudioContext||self.webkitAudioContext)();ac.resume()}catch{}},{passive:true});
+let wl;const lock=async()=>{try{wl=await navigator.wakeLock?.request('screen')}catch{}},unlock=()=>{try{wl?.release()}catch{}wl=null};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&M.state=='run')lock()});
+
+/* ---------- Bluetooth ---------- */
+const FTMS=0x1826,RD=0x2ad1,CP=0x2ad9;
+const D={R:{chip:'cR',st:'sR',state:'off',log:[]},H:{chip:'cH',st:'sH',state:'off',log:[]}};
+const uuid=n=>'0000'+n.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb';
+const hex=v=>[...new Uint8Array(v.buffer,v.byteOffset,v.byteLength)].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+function status(k,state,msg){const d=D[k];d.state=state;$(d.st).textContent=msg;$(d.chip).className='chip '+({on:'on',wait:'wait'}[state]||'')}
+function note(k,m){const a=D[k].log;a.push(m);if(a.length>14)a.splice(4,1);diag()}
+function diag(){if($('setup').hidden)return;const f=k=>D[k].dev?(k=='R'?'Rower: ':'Strap: ')+(D[k].dev.name||'unnamed')+' ('+$(D[k].st).textContent+')\n'+D[k].log.join('\n'):'';$('diag').textContent=[f('R'),f('H')].filter(Boolean).join('\n\n')||'Nothing connected yet.'}
+const noBT=()=>embedded||!navigator.bluetooth;
+function explain(){const d=$('dlg');d.innerHTML=`<h1>Bluetooth needs a different window</h1><p>${embedded?'This preview runs inside Claude, which blocks Bluetooth.':'This browser does not support Bluetooth for web pages.'} The app itself connects when you open its file here:</p><p><b>Mac, Windows or Android:</b> Google Chrome or Microsoft Edge.</p><p><b>iPhone or iPad:</b> the free Bluefy browser, from a web address. Safari and Chrome on iPhone and iPad cannot reach Bluetooth from a page.</p><div class="btns"><button class="go" id="xs">Try it with a simulated rower</button><button class="quiet" id="xc">Close</button></div>`;d.showModal();$('xs').onclick=()=>{d.close();simStart()};$('xc').onclick=()=>d.close()}
+async function connect(k,all){
+ const d=D[k];if(simOn)simStop();if(noBT()){explain();return}
+ const opt=k=='R'?[FTMS,0xfff0]:[0x180d,0x180f];
+ const filters=k=='R'?[{services:[FTMS]},{namePrefix:'MRK'},{namePrefix:'MERACH'},{namePrefix:'Merach'},{namePrefix:'NovaRow'},{namePrefix:'R50'}]:[{services:[0x180d]}];
+ let dev;try{dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:opt}:{filters,optionalServices:opt})}
+ catch(e){if(e.name!='NotFoundError')toast('Bluetooth: '+e.message);return}
+ if(d.dev&&d.dev!==dev)drop(k);
+ d.dev=dev;d.want=true;d.log=[];
+ if(!d.hooked||d.hooked!==dev){dev.addEventListener('gattserverdisconnected',()=>{if(d.dev===dev)lost(k)});d.hooked=dev}
+ if(k=='R'){for(const x in last)delete last[x];L.distSrc='speed';L.kcalSrc=false;L.strokeSeen=false}
+ try{await open(k)}catch(e){note(k,'Error: '+e.message);if(!d.busy)lost(k)}}
+function drop(k){const d=D[k];d.want=false;clearInterval(d.poll);clearTimeout(d.watch);try{d.dev?.gatt.disconnect()}catch{}d.dev=null;status(k,'off','Tap to connect')}
+async function lost(k){const d=D[k];clearInterval(d.poll);clearTimeout(d.watch);if(!d.want||d.busy)return;d.busy=true;const dev=d.dev;
+ for(let n=0;n<30&&d.want&&d.dev===dev;n++){status(k,'wait',k=='R'?'Reconnecting, pull the handle':'Reconnecting');await new Promise(r=>setTimeout(r,Math.min(1000*2**n,10000)));if(!d.want||d.dev!==dev)break;try{await open(k);d.busy=false;return}catch(e){note(k,'Retry: '+e.message)}}
+ d.busy=false;if(d.want&&d.dev===dev){d.want=false;status(k,'off','Lost. Tap to reconnect')}}
+async function open(k){const d=D[k],dev=d.dev;status(k,'wait','Connecting');const g=await dev.gatt.connect();
+ if(k=='H'){const s=await g.getPrimaryService(0x180d),c=await s.getCharacteristic(0x2a37);c.addEventListener('characteristicvaluechanged',e=>{onHeart(e.target.value);d.log[1]='Last packet: '+hex(e.target.value);diag()});await c.startNotifications();let b='';try{const v=await(await(await g.getPrimaryService(0x180f)).getCharacteristic(0x2a19)).readValue();b=', battery '+v.getUint8(0)+'%'}catch{}d.log[0]='Heart Rate service'+b;status('H','on',(dev.name||'Connected')+b);return}
+ const nm=(dev.name||'').toUpperCase(),q={badDist:nm.startsWith('MRK-R11S'),spmPower:nm.startsWith('MRK-R26')};
+ let got=false;const seen=m=>{if(!got){got=true;status('R','on',dev.name||'Connected')}d.last=m;const i=d.log.findIndex(x=>x.startsWith(m.slice(0,18)));i<0?note('R',m):(d.log[i]=m,diag())};
+ let ft;try{ft=await g.getPrimaryService(FTMS)}catch{}
+ if(ft){note('R','Fitness Machine service found');const c=await ft.getCharacteristic(RD);c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;if(v.byteLength<3)return;onRower(parseRower(v),q);seen('FTMS packet '+hex(new DataView(v.buffer,v.byteOffset,2))+': '+hex(v))});await c.startNotifications()}
+ else note('R','No Fitness Machine service');
+ status('R','on',(dev.name||'Connected')+(got?'':': pull the handle'));
+ /* Some consoles stay silent until asked to start; older Merach ones only use FFF0. */
+ d.watch=setTimeout(async()=>{if(got||d.dev!==dev||!g.connected)return;
+  if(ft)try{const c=await ft.getCharacteristic(CP);try{await c.startNotifications()}catch{}await c.writeValue(new Uint8Array([0]));await c.writeValue(new Uint8Array([7]));note('R','Asked the console to start')}catch(e){note('R','Start request: '+e.message)}
+  d.watch=setTimeout(()=>{if(!got)merach(g,d,dev,seen).catch(e=>note('R','Merach service: '+e.message))},ft?5000:0)},ft?5000:0)}
+async function merach(g,d,dev,seen){const s=await g.getPrimaryService(0xfff0),n=await s.getCharacteristic(0xfff1),w=await s.getCharacteristic(0xfff2);note('R','Merach FFF0 service found');
+ n.addEventListener('characteristicvaluechanged',e=>{const p=parseMerach(e.target.value);if(p){onRower(p);seen('Merach packet: '+hex(e.target.value))}});await n.startNotifications();
+ const put=b=>w.properties.writeWithoutResponse?w.writeValueWithoutResponse(new Uint8Array(b)):w.writeValue(new Uint8Array(b));await put([0xaa,1,0,1,0x55]);let i=0,busy=false;
+ clearInterval(d.poll);d.poll=setInterval(async()=>{if(busy||d.dev!==dev)return;busy=true;try{await put(i++%2?[2,0x43,1,0x42,3]:[2,0x42,0x42,3])}catch{}busy=false},400)}
+for(const k of['R','H']){$(D[k].chip).onclick=()=>{if(D[k].state=='off')connect(k);else if(simOn)toast('Simulated. Stop the simulation to connect your own.');else toast((k=='R'?'Rower':'Strap')+' is connected','Disconnect',()=>drop(k))};$('g'+k).onclick=()=>connect(k);$('g'+k+'all').onclick=()=>connect(k,true)}
+
+/* ---------- simulated gear: builds real Bluetooth packets, so it exercises the same parsers ---------- */
+let simOn=false,simT,sm;
+function simPacket(x){const b=new DataView(new ArrayBuffer(19));b.setUint16(0,0x012c|0,true);b.setUint8(2,Math.round(x.spm*2));b.setUint16(3,Math.floor(x.strokes),true);const d=Math.floor(x.dist);b.setUint16(5,d&65535,true);b.setUint8(7,d>>16);b.setUint16(8,Math.round(500/x.v),true);b.setUint16(10,Math.round(wOfV(x.v)),true);b.setUint16(12,Math.floor(x.kcal),true);b.setUint16(14,Math.round(wOfV(x.v)*3.44+300),true);b.setUint8(16,0);return b}
+function simStep(x,dt,rest){x.t+=dt;const sp=rest?170:128+5*Math.sin(x.t/23)+2*Math.sin(x.t/5);x.v+=(500/sp-x.v)*Math.min(1,dt*.5);x.spm=rest?18:24+1.6*Math.sin(x.t/17);x.strokes+=x.spm/60*dt;x.dist+=x.v*dt;x.kcal+=(wOfV(x.v)*3.44+300)/3600*dt;x.hr+=((rest?118:151)-x.hr)*dt*.02;return x}
+const simNew=()=>({t:0,v:3.4,spm:22,strokes:0,dist:0,kcal:0,hr:96});
+function simStart(){drop('R');drop('H');simOn=true;for(const x in last)delete last[x];sm=simNew();$('simbar').hidden=false;status('R','on','Simulated');status('H','on','Simulated');const go=()=>{if(M.state!='pause')simStep(sm,1,step()?.k=='r'&&M.state=='run');onRower(parseRower(simPacket(sm)));onHeart(new DataView(new Uint8Array([6,Math.round(sm.hr)]).buffer))};go();clearInterval(simT);simT=setInterval(go,1000);location.hash='row';if(M.state=='idle')start()}
+function simStop(){simOn=false;clearInterval(simT);$('simbar').hidden=true;for(const x in last)delete last[x];L.hr=0;L.lastStroke=-9e9;L.res=null;L.kcalSrc=false;L.distSrc='speed';status('R','off','Tap to connect');status('H','off','Tap to connect')}
+$('sim').onclick=simStart;$('simoff').onclick=()=>{if(M.state!='idle')finish();if(simOn)simStop();ui()};
+function sample(w,daysAgo,min){const x=simNew(),m=fresh(),keep=[W,M];W=w;M=m;m.state='run';m.startAt=Date.now()-daysAgo*864e5;const n=w.steps[0]?.k=='d'?w.steps[0].v:1e9;while(m.t<min*60&&m.dist<n){const p={...x};simStep(x,2);m.t+=2;m.workT+=2;m.dist=m.workD=Math.min(n,x.dist);m.strokes=Math.floor(x.strokes);m.kcal=x.kcal;const wt=wOfV(x.v);m.sumW+=wt*2;m.sumS+=x.spm*2;m.sT+=2;m.sumH+=x.hr*2;m.hT+=2;m.maxH=Math.max(m.maxH,Math.round(x.hr));m.maxW=Math.max(m.maxW,wt);m.samples.push([m.t,+m.dist.toFixed(1),Math.round(wt),+x.spm.toFixed(1),Math.round(x.hr),+x.v.toFixed(2)])}const r=record(m,w,true);[W,M]=keep;return r}
+
+/* ---------- data fields ---------- */
+const avgV=()=>M.workT>0?M.workD/M.workT:0;
+const F={
+ split:['Split /500 m',()=>L.speed>.3?fmt(500/L.speed):'–'],spm:['Stroke rate',()=>L.spm?Math.round(L.spm):'–','spm'],watts:['Power',()=>L.speed||L.watts?Math.round(L.watts):'–',()=>L.wattsEst?'W est.':'W'],
+ dist:['Distance',()=>Math.floor(M.dist).toLocaleString(),'m'],time:['Time',()=>fmt(Math.floor(M.t))],hr:['Heart rate',()=>L.hr||'–','bpm'],
+ kcal:['Calories',()=>Math.round(M.kcal),()=>L.kcalSrc?'kcal':'kcal est.'],strokes:['Strokes',()=>M.strokes],aSplit:['Average split',()=>avgV()>.3?fmt(500/avgV()):'–'],
+ mps:['Per stroke',()=>L.spm&&L.speed?(L.speed*60/L.spm).toFixed(1):'–','m'],proj:['Projected finish',()=>{const s=step(),v=avgV();if(v<.3)return'–';if(s?.k=='d')return fmt((M.t-M.sT0)+Math.max(0,s.v-M.dist+M.sD0)/v);if(s?.k=='t')return Math.round(M.dist-M.sD0+(s.v-M.t+M.sT0)*v).toLocaleString();return fmt(2000/v)},()=>{const k=step()?.k;return k=='t'?'m':k=='d'?'':'2k'}],
+ gap:['Pace boat',()=>{const g=gap();return g==null?'–':(g>=0?'+':'−')+Math.abs(Math.round(g))},'m'],
+ left:['Left in piece',()=>{const s=step();if(!s)return'–';return s.k=='d'?Math.max(0,Math.ceil(s.v-(M.dist-M.sD0))):fmt(Math.max(0,Math.ceil(s.v-(M.t-M.sT0))))},()=>step()?.k=='d'?'m':''],
+ aWatts:['Average power',()=>M.workT>1?Math.round(M.sumW/M.workT):'–','W'],aSpm:['Average rate',()=>M.sT?(M.sumS/M.sT).toFixed(1):'–','spm'],aHr:['Average heart',()=>M.hT?Math.round(M.sumH/M.hT):'–','bpm'],mHr:['Max heart',()=>M.maxH||'–','bpm'],zone:['Heart zone',()=>zoneOf(L.hr)||'–',()=>ZN[zoneOf(L.hr)-1]||''],
+ kcalh:['Calorie rate',()=>L.speed?Math.round(L.kcalh||L.watts*3.44+300):'–','/hr'],speed:['Speed',()=>L.speed?(L.speed*3.6).toFixed(1):'–','km/h'],res:['Resistance',()=>L.res??'–'],score:['On target',()=>M.onT>5?Math.round(100*M.on/M.onT):'–','%'],level:['Chase level',()=>M.chase?M.chase.level:'–']};
+const DEF=['split','spm','watts','hr','dist','time','kcal','strokes','aSplit','mps','proj','gap','left'];
+if(!Array.isArray(O.tiles)||O.tiles.length!=DEF.length||O.tiles.some(t=>!F[t]))O.tiles=[...DEF];
+function tiles(){$('dash').innerHTML=O.tiles.map((k,i)=>`<button data-i="${i}" class="${i?'':'hero'}" title="Tap to change this field"><span></span><b></b></button>`).join('')}
+$('dash').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,d=$('dlg');d.innerHTML='<h1>Show in this spot</h1><div id="picks">'+Object.keys(F).map(k=>`<button data-k="${k}" class="${k==O.tiles[i]?'go':''}">${F[k][0]}</button>`).join('')+'</div><div class="btns"><button class="quiet" data-k="reset">Reset all fields</button><button class="quiet" data-k="">Close</button></div>';d.showModal();d.onclick=e=>{const k=e.target.dataset?.k;if(k==null)return;if(k=='reset')O.tiles=[...DEF];else if(k){const j=O.tiles.indexOf(k);if(j>=0)O.tiles[j]=O.tiles[i];O.tiles[i]=k}save('opts',O);d.onclick=null;d.close();draw()}};
+const val=x=>typeof x=='function'?x():x||'';
+function draw(){if($('row').hidden)return;const bs=$('dash').children;O.tiles.forEach((k,i)=>{const f=F[k],b=bs[i],l=f[0],v=String(f[1]()),u=val(f[2]);if(b.children[0].textContent!==l)b.children[0].textContent=l;const key=v+'|'+u;if(b.dataset.v!==key){b.dataset.v=key;b.children[1].textContent=v;if(u&&v!='–'){const e=document.createElement('em');e.textContent=u;b.children[1].append(e)}}});
+ const s=step();bs[0].classList.toggle('off',M.state=='run'&&!!s&&s.k!='r'&&!!(s.spm||s.split||s.z)&&!onTarget(s));
+ const z=zoneOf(L.hr);[...$('zone').children].forEach((c,i)=>c.classList.toggle('on',i+1==z));
+ const n=W.steps.filter(x=>x.k!='r').length,at=W.steps.slice(0,M.i+1).filter(x=>x.k!='r').length;
+ $('stepname').textContent=!s?W.name:s.k=='r'?'Rest. Next: '+stepLabel(W.steps[M.i+1]):s.cue||(n>1?at+' of '+n+': ':W.name+(W.steps.length>1?' ':'')+(n>1?'':''))+(n>1?stepLabel(s):'');
+ const c=M.chase;$('stepgoal').textContent=c?(c.out?'Dropped at '+c.at.toLocaleString()+' m, level '+c.level:'Chase level '+c.level):s?[s.split&&'hold '+fmt(s.split),s.spm&&s.spm+' spm',s.z&&'zone '+s.z].filter(Boolean).join(', '):M.state=='idle'?(O.auto?'Starts on your first stroke':'Press Start'):'';
+ [...$('bars').children].forEach((b,i)=>{const x=W.steps[i];b.firstChild.style.width=(i<M.i?100:i>M.i||M.state=='idle'?0:clamp(100*(x.k=='d'?(M.dist-M.sD0):(M.t-M.sT0))/x.v,0,100))+'%'})}
+const weight=s=>s.k=='d'?s.v*.25:s.v;
+function ui(){const r=M.state;$('start').hidden=r=='run';$('start').textContent=r=='pause'?'Resume':'Start';$('pause').hidden=r!='run';$('stop').hidden=r=='idle';$('boat').hidden=r!='idle';$('bars').hidden=!W.steps.length;
+ $('bars').innerHTML=W.steps.map(s=>`<div class="${s.k=='r'?'r':''}" style="flex:${weight(s)}"><b></b></div>`).join('');draw()}
+$('start').onclick=start;$('pause').onclick=()=>{M.state='pause';ui()};$('stop').onclick=()=>finish();
+$('boat').innerHTML=[['split','Pace boat: target split'],['best','Race your best row'],['chase','Chase: it speeds up'],['off','No pace boat']].map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('boat').value=O.boat;$('boat').onchange=e=>{O.boat=e.target.value;save('opts',O);draw()};
+$('zone').innerHTML=ZN.map((n,i)=>`<div style="--c:${ZC[i]}">${i+1} ${n}</div>`).join('');
+
+/* ---------- river scene ---------- */
+const SC=[{sky:['#f7d9c4','#a9d3d6'],far:'#7fb0b5',near:'#3f7f88',water:['#5fa3ab','#1b5d6b'],p:x=>12+9*Math.sin(x/61)+6*Math.sin(x/23+1),q:x=>6+7*Math.sin(x/41+2)+3*Math.sin(x/9)},
+ {sky:['#ffc9a8','#8fbcd0'],far:'#7f9fb0',near:'#33647a',water:['#6fa0b2','#1d5062'],p:x=>12+((Math.floor(x/22)*37)%31),q:x=>5+((Math.floor(x/15)*53)%17)},
+ {sky:['#dcebf0','#8cc0d2'],far:'#8fb0bf',near:'#2f6a74',water:['#4f96a6','#0f4a5a'],p:x=>18+34*Math.abs(((x/110)%1)-.5)*2+5*Math.sin(x/13),q:x=>4+20*Math.abs(((x/67+.3)%1)-.5)*2}];
+function ridge(f,base,stepx){let d=`M-20 ${base}`;const per=800;for(let x=0;x<=3400;x+=stepx)d+=`L${x} ${(base-f(per-Math.abs(x%(2*per)-per))).toFixed(1)}${stepx<6?'':''}`;return d+`L3400 ${base}Z`}
+const crew=(id,shirt,blade,op)=>`<g id="${id}" opacity="${op}"><ellipse cx="0" cy="9" rx="118" ry="3" fill="#0a2e38" opacity=".35"/><line class="oar" stroke="#e9ddc4" stroke-width="2"/><path d="M-122 2Q-60 -3 0 -3T122 2Q60 9 0 9T-122 2Z" fill="#f3f8f6"/><path d="M-122 2Q-60 9 0 9T122 2Q60 5 0 5T-122 2Z" fill="${shirt}"/><polyline class="leg" fill="none" stroke="#17323a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><line class="tor" stroke="${shirt}" stroke-width="10" stroke-linecap="round"/><circle class="head" r="5.5" fill="#8a5a3c"/><polyline class="arm" fill="none" stroke="#8a5a3c" stroke-width="4" stroke-linecap="round"/><line class="oar2" stroke="#e9ddc4" stroke-width="2.4"/><rect class="bl" x="-9" y="-3" width="18" height="6" rx="2" fill="${blade}"/></g>`;
+function scene(){const s=SC[O.scene]||SC[0],st=O.scene==1?3:8;$('scene').innerHTML=`<defs><linearGradient id="sk" x2="0" y2="1"><stop stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[0]}"/></linearGradient><linearGradient id="wa" x2="0" y2="1"><stop stop-color="${s.water[0]}"/><stop offset="1" stop-color="${s.water[1]}"/></linearGradient></defs><rect y="-900" x="-900" width="2200" height="982" fill="url(#sk)"/><circle cx="312" cy="44" r="13" fill="#fff4dc"/><g id="g1"><path d="${ridge(s.p,82,st)}" transform="translate(-700)" fill="${s.far}"/></g><g id="g2"><path d="${ridge(s.q,84,st)}" transform="translate(-700)" fill="${s.near}"/></g><rect x="-900" y="82" width="2200" height="110" fill="url(#wa)"/><g id="g3" stroke="#fff" stroke-linecap="round" opacity=".28">${Array.from({length:56},(_,i)=>`<path d="M${-700+i*40} ${90+(i%8*37)%80}h${8+(i%8*13)%22}"/>`).join('')}</g><g id="g4">${Array.from({length:21},(_,i)=>`<circle cx="${-700+i*100}" cy="124" r="3" fill="#ff6a3d"/>`).join('')}</g><g id="pb"><g transform="translate(0 106) scale(.62)">${crew('b2','#5a7f8a','#f2d14b',.95)}</g><text id="pbt" y="69" text-anchor="middle" font-size="11" font-weight="600" fill="#0a2e38" stroke="#f3f8f6" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke"></text></g><g transform="translate(200 146)">${crew('b1','#ff6a3d','#ff6a3d',1)}</g>`;pose('b1',.3);pose('b2',.6)}
+function pose(id,ph){const g=$(id),dr=ph<.38,s=dr?.5+.5*Math.cos(Math.PI*ph/.38):.5-.5*Math.cos(Math.PI*(ph-.38)/.62);/* s: 1 catch, 0 finish */
+ const hip=[8-24*s,-7],foot=[-36,-5],a=.32-.75*s,sh=[hip[0]+24*Math.sin(a),hip[1]-24*Math.cos(a)],hx=2-56*s,hy=-19,mx=(hip[0]+foot[0])/2,half=Math.abs(hip[0]-foot[0])/2,ky=-6-Math.sqrt(Math.max(0,23**2-half**2)),bx=-34+82*s-10,by=dr?13:4;
+ const q=(c,o)=>{const e=g.querySelector(c);for(const k in o)e.setAttribute(k,o[k])};
+ q('.leg',{points:`${hip} ${mx},${ky} ${foot}`});q('.tor',{x1:hip[0],y1:hip[1]-3,x2:sh[0],y2:sh[1]+3});q('.head',{cx:sh[0]+3*Math.sin(a),cy:sh[1]-7});q('.arm',{points:`${sh[0]},${sh[1]+3} ${(sh[0]+hx)/2},${(sh[1]+hy)/2+4*(1-s)} ${hx},${hy}`});
+ q('.oar',{x1:hx,y1:hy,x2:hx,y2:hy});q('.oar2',{x1:hx,y1:hy,x2:bx,y2:by});q('.bl',{transform:`translate(${bx} ${by})`})}
+const fit=new ResizeObserver(()=>{const e=$('scene'),a=e.clientWidth/(e.clientHeight||1);if(!a)return;const w=Math.max(290,180*a),h=w/a;e.setAttribute('viewBox',`${200-w/2} ${180-h} ${w} ${h}`)});fit.observe($('scene'));
+let ph=.3,ph2=.6,sx=0,gx=0,lf=now();const still=matchMedia('(prefers-reduced-motion: reduce)');
+function frame(){requestAnimationFrame(frame);const t=now(),dt=Math.min(.1,(t-lf)/1000);lf=t;if($('row').hidden||document.hidden)return;
+ const g=gap(),on=g!=null;$('pb').style.display=on?'':'none';if(on){gx+=(clamp(-g*4,-150,150)-gx)*Math.min(1,dt*3);$('pb').setAttribute('transform',`translate(${200+gx} 0)`);const m=Math.abs(Math.round(g));const l=m<1?'Level':m+' m '+(g>0?'behind':'ahead');if($('pbt').textContent!==l)$('pbt').textContent=l}
+ if(still.matches||M.state=='pause')return;const v=L.speed;sx+=v*dt*9;ph=(ph+L.spm/60*dt)%1;if(M.state=='run')ph2=(ph2+22/60*dt)%1;
+ if(v>0){pose('b1',ph);const sh=(id,k,per)=>$(id).setAttribute('transform',`translate(${-(sx*k%per)} 0)`);sh('g1',.03,1600);sh('g2',.09,1600);sh('g3',1,320);sh('g4',.7,100)}if(on)pose('b2',ph2)}
+
+/* ---------- workouts page ---------- */
+function wlist(){$('wlist').innerHTML=allW().map(w=>{const m=Math.max(1,...w.steps.map(weight)),tot=w.steps.reduce((a,s)=>a+weight(s),0)||1;return`<div class="item"><div><h3>${esc(w.name)}</h3><small>${esc(w.note||'')}</small></div><div class="prof">${w.steps.map(s=>`<i class="${s.k=='r'?'r':''}" style="flex:${weight(s)/tot};height:${s.k=='r'?25:45+55*clamp(((s.spm||22)-16)/14,0,1)}%"></i>`).join('')}</div><button data-w="${esc(w.id)}" class="${w.id==W.id?'go':''}">${w.id==W.id?'Loaded':'Load'}</button>${w.own?`<button class="quiet" data-x="${esc(w.id)}" aria-label="Delete ${esc(w.name)}">Delete</button>`:''}</div>`}).join('')}
+$('wlist').onclick=e=>{const d=e.target.dataset;if(d.w){if(M.state!='idle'){toast('Finish this row first');return}W=allW().find(w=>w.id==d.w);save('w',W.id);ui();location.hash='row'}if(d.x){const i=custom.findIndex(w=>w.id==d.x),g=custom[i];if(M.state!='idle'&&W.id==d.x)return toast('Finish this row first');custom.splice(i,1);if(W.id==d.x){W=PRE[0];ui()}save('custom',custom);wlist();toast('Deleted '+g.name,'Undo',()=>{custom.splice(i,0,g);save('custom',custom);wlist()})}};
+$('bSave').onclick=()=>{const k=$('bKind').value,v=parseFloat($('bVal').value.replace(',','')),n=Math.round(+$('bReps').value),r=Math.round(+$('bRest').value||0),sp=parseT($('bSplit').value),s=+$('bSpm').value||0;if(!(v>0)||!(n>=1&&n<=40)||r<0||(k=='d'&&v<50)){toast('Check the length (50 m or more) and how many (1 to 40)');return}if($('bSplit').value.trim()&&!(sp>=60&&sp<=360)){toast('Enter the target split like 2:10');return}
+ const x={};if(sp)x.split=sp;if(s>=10&&s<=50)x.spm=s;const vv=k=='t'?Math.round(v*60):Math.round(v);custom.push({id:'c'+Date.now(),own:true,name:$('bName').value.trim()||'My workout',note:[n+' × '+(k=='t'?fmt(vv):vv+' m'),r&&n>1?r+' s rest':'',sp?'hold '+fmt(sp):'',x.spm?x.spm+' spm':''].filter(Boolean).join(', '),steps:reps(n,k,vv,r,x)});save('custom',custom);wlist();toast('Saved')};
+for(const id of['bName','bKind','bVal','bReps','bRest','bSplit','bSpm']){const v=load('b',{})[id];if(v!=null)$(id).value=v;$(id).addEventListener('input',e=>save('b',{...load('b',{}),[id]:e.target.value}))}
+
+/* ---------- log ---------- */
+const day=t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+function streak(){const s=new Set(Lg.filter(r=>!r.sim).map(r=>+day(r.at)));const d=day(Date.now());if(!s.has(+d))d.setDate(d.getDate()-1);let n=0;while(s.has(+d)){n++;d.setDate(d.getDate()-1)}return n}
+function logPage(){const real=Lg.filter(r=>!r.sim),src=real.length?real:Lg,mon=day(Date.now());mon.setDate(mon.getDate()-(mon.getDay()+6)%7);const wk=real.filter(r=>r.at>=mon).reduce((a,r)=>a+r.dist,0),all=real.reduce((a,r)=>a+r.dist,0);
+ const pb=D=>{const b=src.map(r=>r.best?.[D]).filter(Boolean);return b.length?fmt(Math.min(...b),1):'–'};
+ $('logbody').innerHTML=!Lg.length?'<p class="dim">Your rows appear here once you finish one, with splits, charts and personal bests.</p>':`<div class="grid" style="margin:18px 0"><div class="fig"><b>${Math.round(wk).toLocaleString()} m</b><small>this week</small></div><div class="fig"><b>${Math.round(all).toLocaleString()} m</b><small>all time</small></div><div class="fig"><b>${streak()}</b><small>day streak</small></div></div><h2>Personal bests${real.length?'':' (from simulated rows)'}</h2><div class="grid">${[500,1000,2000,5000].map(d=>`<div class="fig"><b>${pb(d)}</b><small>${d.toLocaleString()} m</small></div>`).join('')}</div><h2>Rows</h2><div class="list">${Lg.map(r=>`<button class="item" data-r="${esc(r.id)}"><div><h3>${esc(r.name)}</h3><small>${new Date(r.at).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}${r.sim?', simulated':''}</small></div><div style="text-align:right"><h3>${Math.round(r.dist).toLocaleString()} m</h3><small>${fmt(r.t)}, ${r.workD>0?fmt(500*r.workT/r.workD):'–'} /500 m${r.hr?', '+Math.round(r.hr)+' bpm':''}</small></div></button>`).join('')}</div>`}
+$('logbody').onclick=e=>{const b=e.target.closest('[data-r]');if(b)showRow(b.dataset.r)};
+function split500(a){const o=[];let D=500,t0=0,i=1,from=0;for(;i<a.length;i++)while(a[i][1]>=D){const p=a[i-1],q=a[i],t=p[0]+(q[0]-p[0])*(D-p[1])/(q[1]-p[1]||1),seg=a.slice(from,i+1),m=j=>{const v=seg.map(x=>x[j]).filter(Boolean);return v.length?Math.round(v.reduce((x,y)=>x+y)/v.length):'–'};o.push([D,t-t0,m(2),m(3),m(4)]);t0=t;from=i;D+=500}return o}
+function chart(a,j,label,col,f=x=>x){const p=a.map(x=>[x[0],f(x[j])]).filter(x=>x[1]>0);if(p.length<3)return'';const ys=p.map(x=>x[1]).sort((x,y)=>x-y),lo=ys[Math.floor(ys.length*.02)],hi=ys[Math.floor(ys.length*.98)],T=a.at(-1)[0],inv=j==5,Y=v=>{const k=(clamp(v,lo,hi)-lo)/(hi-lo||1);return 12+(inv?k:1-k)*96};const s=v=>inv?fmt(v):Math.round(v);
+ return`<p style="margin:16px 0 0"><b>${label}</b> <small>${s(lo)} to ${s(hi)}</small></p><svg class="chart" style="height:110px" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="${label} over time"><path d="M0 119H600" stroke="#2b6877"/><polyline fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${p.map(x=>(x[0]/T*600).toFixed(1)+','+Y(x[1]).toFixed(1)).join(' ')}"/></svg>`}
+function showRow(id,title){const r=Lg.find(x=>x.id==id);if(!r)return;const d=$('dlg'),fig=(v,l)=>`<div class="fig"><b>${v}</b><small>${l}</small></div>`,sp=split500(r.samples||[]),old=Lg.filter(x=>x!==r&&!x.sim&&x.at<r.at),pbs=r.sim?[]:Object.keys(r.best||{}).filter(D=>old.length&&old.every(x=>!x.best?.[D]||x.best[D]>r.best[D]));
+ d.innerHTML=`<h1>${esc(title||r.name)}</h1><p class="dim">${title?esc(r.name)+', ':''}${new Date(r.at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}${r.sim?', simulated':''}</p>${pbs.length?`<p><b>New personal best: ${pbs.map(D=>(+D).toLocaleString()+' m in '+fmt(r.best[D],1)).join(', ')}</b></p>`:''}
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));margin-top:14px">${fig(Math.round(r.dist).toLocaleString(),'metres')+fig(fmt(r.t,1),'time')+fig(r.workD>0?fmt(500*r.workT/r.workD,1):'–','average split')+fig(Math.round(r.watts),'average watts')+fig(r.spm?r.spm.toFixed(1):'–','stroke rate')+fig(r.strokes,'strokes')+fig(r.kcal,'kcal')+fig(r.hr?Math.round(r.hr):'–','average bpm')+fig(r.maxH||'–','max bpm')+(r.score!=null?fig(r.score+'%','on target'):'')+(r.chase?fig(r.chase,'chase level'):'')}</div>
+ ${chart(r.samples||[],5,'Split /500 m','#ff8a63',v=>v>.8?500/v:0)}${chart(r.samples||[],4,'Heart rate, bpm','#f2d14b')}${chart(r.samples||[],3,'Stroke rate, spm','#8cc4d6')}
+ ${r.steps?.length>1?`<h2>Pieces</h2><table><tr><th>Piece</th><th>Time</th><th>Metres</th><th>Split</th></tr>${r.steps.map(s=>`<tr><td>${esc(s.l)}</td><td>${fmt(s.t,1)}</td><td>${Math.round(s.d)}</td><td>${s.k=='r'||!(s.d>0)?'':fmt(500*s.t/s.d,1)}</td></tr>`).join('')}</table>`:sp.length?`<h2>500 m splits</h2><table><tr><th>At</th><th>Split</th><th>Watts</th><th>Rate</th><th>Bpm</th></tr>${sp.map(s=>`<tr><td>${s[0].toLocaleString()} m</td><td>${fmt(s[1],1)}</td><td>${s[2]}</td><td>${s[3]}</td><td>${s[4]}</td></tr>`).join('')}</table>`:''}
+ <div class="btns"><button class="go" id="rc">Done</button><button id="rt" ${r.samples?.length?'':'hidden'}>File for Strava (TCX)</button><button id="rv" ${r.samples?.length?'':'hidden'}>Spreadsheet (CSV)</button><button class="quiet" id="rd">Delete</button></div>`;
+ if(!d.open)d.showModal();d.scrollTop=0;$('rc').onclick=()=>d.close();const nm='row-'+new Date(r.at).toLocaleDateString('en-CA');$('rt').onclick=()=>give(nm+'.tcx',tcx(r));$('rv').onclick=()=>give(nm+'.csv','seconds,metres,watts,stroke_rate,heart_rate,metres_per_second\n'+r.samples.map(s=>s.join(',')).join('\n'));
+ $('rd').onclick=()=>{const i=Lg.indexOf(r);Lg.splice(i,1);saveLog();logPage();d.close();toast('Row deleted','Undo',()=>{Lg.splice(i,0,r);saveLog();logPage()})}}
+$('dlg').addEventListener('close',()=>{$('dlg').onclick=null;if(!$('log').hidden)logPage()});
+function tcx(r){const iso=s=>new Date(r.at+s*1000).toISOString();return`<?xml version="1.0" encoding="UTF-8"?>\n<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:x="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Activities><Activity Sport="Other"><Id>${iso(0)}</Id><Lap StartTime="${iso(0)}"><TotalTimeSeconds>${r.t.toFixed(1)}</TotalTimeSeconds><DistanceMeters>${r.dist.toFixed(1)}</DistanceMeters><Calories>${r.kcal}</Calories>${r.hr?`<AverageHeartRateBpm><Value>${Math.round(r.hr)}</Value></AverageHeartRateBpm><MaximumHeartRateBpm><Value>${r.maxH}</Value></MaximumHeartRateBpm>`:''}<Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>${r.samples.map(s=>`<Trackpoint><Time>${iso(s[0])}</Time><DistanceMeters>${s[1]}</DistanceMeters>${s[4]?`<HeartRateBpm><Value>${s[4]}</Value></HeartRateBpm>`:''}<Cadence>${Math.round(s[3])}</Cadence><Extensions><x:TPX><x:Speed>${s[5]}</x:Speed><x:Watts>${s[2]}</x:Watts></x:TPX></Extensions></Trackpoint>`).join('')}</Track></Lap><Notes>${esc(r.name)}</Notes></Activity></Activities></TrainingCenterDatabase>`}
+let dl=null;try{self.claude?.use?.('downloads').then(x=>dl=x).catch(()=>{})}catch{}
+async function give(name,text){if(dl){try{await dl.save({filename:name,data:text})}catch{toast('Not saved')}return}if(embedded){toast('Saving files is not available in this view');return}const u=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),9000)}
+
+/* ---------- setup ---------- */
+for(const[id,k]of[['oMax','max'],['oAge','age'],['oSplit','split'],['oScene','scene'],['oAuto','auto'],['oVoice','voice']]){const e=$(id),c=e.type=='checkbox';c?e.checked=O[k]:e.value=O[k];e.addEventListener('change',()=>{if(k=='split'&&!parseT(e.value)){e.value=O.split;toast('Enter the split like 2:15');return}O[k]=c?e.checked:k=='scene'?+e.value:e.value;save('opts',O);if(k=='scene')scene()})}
+$('btnote').textContent=noBT()?(embedded?'This preview runs inside Claude, which blocks Bluetooth. Open the app file in Chrome to connect.':'This browser cannot use Bluetooth. Use Chrome or Edge on a computer or Android, or Bluefy on iPhone and iPad.'):'';
+$('diagcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('diag').textContent);toast('Copied')}catch{toast('Select the text and copy it')}};
+$('bkOut').onclick=()=>give('slipstream-backup.json',JSON.stringify({app:'slipstream',log:Lg,custom,opts:O}));$('bkIn').onclick=()=>$('bkFile').click();
+$('bkFile').onchange=async e=>{try{const b=JSON.parse(await e.target.files[0].text());if(b.app!='slipstream'||!Array.isArray(b.log))throw 0;const n=x=>num(+x)?+x:0,have=new Set(Lg.map(r=>r.id));let c=0;for(const r of b.log)if(r&&!have.has(r.id)){for(const k of['at','t','dist','workT','workD','strokes','kcal','watts','maxW','spm','hr','maxH'])r[k]=n(r[k]);r.score=r.score==null?null:n(r.score);r.chase=r.chase==null?null:n(r.chase);r.id=String(r.id);r.samples=(Array.isArray(r.samples)?r.samples:[]).map(s=>Array.from(s,n));r.steps=(Array.isArray(r.steps)?r.steps:[]).map(s=>({l:String(s.l),k:String(s.k),t:n(s.t),d:n(s.d)}));r.best=bests(r.samples);Lg.push(r);c++}
+ for(const w of b.custom||[])if(w&&Array.isArray(w.steps)&&!custom.some(x=>x.id==w.id))custom.push({id:String(w.id),own:true,name:String(w.name),note:String(w.note||''),steps:w.steps.map(s=>({k:['d','t','r'].includes(s.k)?s.k:'t',v:n(s.v)||60,...(n(s.spm)?{spm:n(s.spm)}:{}),...(n(s.split)?{split:n(s.split)}:{})}))});
+ Lg.sort((x,y)=>y.at-x.at);saveLog();save('custom',custom);wlist();toast('Restored '+c+' rows')}catch{toast('That is not a Slipstream backup')}e.target.value=''};
+
+/* ---------- navigation and start-up ---------- */
+function route(){const v=['row','workouts','log','setup'].find(x=>'#'+x==location.hash)||'row';for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=v;for(const a of $('nav').children)a.classList.toggle('on',a.hash=='#'+v);document.querySelector('main').scrollTop=0;if(v=='workouts')wlist();if(v=='log')logPage();if(v=='setup')diag();if(v=='row')draw()}
+addEventListener('hashchange',route);
+W=allW().find(w=>w.id==load('w','just'))||PRE[0];
+const lv=load('live',null);if(lv?.M?.dist>=100){try{addLog(record(Object.assign(fresh(),lv.M),lv.W,false));toast('Your interrupted row was saved to the log')}catch{}}save('live',null);
+if(embedded&&!Lg.length){Lg=[sample(PRE.find(w=>w.id=='2k'),1,20),sample(PRE.find(w=>w.id=='z2'),3,20)];saveLog()}
+scene();tiles();ui();route();setInterval(tick,250);requestAnimationFrame(frame);
+if(embedded&&!load('seen',0)){if(!maxHR())O.max='178';simStart()}
+}
+</script></body></html>
